@@ -55,6 +55,7 @@ class FreehandDrawer:
         self.ys = []
         self.raw_line.set_data([], [])
         self.resampled_line.set_data([], [])
+        self.fit_line.set_data([], [])
         self.ax.figure.canvas.draw_idle()
 
     def on_move(self, event) -> None:
@@ -174,11 +175,19 @@ class FreehandDrawer:
 
 
 def resample_polyline_equal_arclen(x, y, n_points=150, smooth=0.1) -> tuple:
-
-    tck, u = splprep([x, y], s=smooth, k=3)  # k=3 → кубічний сплайн
+    """Resamples a polyline to have points equally spaced by arc length."""
     
-    u_new = np.linspace(0, 1, n_points)
-    x_new, y_new = splev(u_new, tck)
+    dx = np.diff(x)
+    dy = np.diff(y)
+    seg = np.hypot(dx, dy)
+    s = np.concatenate([[0.0], np.cumsum(seg)])
+    if s[-1] == 0:
+        return np.array([x[0]]*n_points), np.array([y[0]]*n_points)
+
+    s_new = np.linspace(0, s[-1], n_points)
+
+    x_new = np.interp(s_new, s, x)
+    y_new = np.interp(s_new, s, y)
 
     return x_new, y_new
 
